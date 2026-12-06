@@ -13,7 +13,7 @@ let
     runtimeInputs = with pkgs; [ fastfetch cbonsai ncurses ];
     text = ''
       clear
-      cbonsai -p
+      fastfetch
       echo "hello x220 :p"
       echo ""
       echo "          ~ some options for my favorite baby bing"
@@ -22,17 +22,10 @@ let
       echo " ll       ~ list files"
       echo " filecnt  ~ count files in dir"
       echo " ranger   ~ file manager"
-      echo " cmus     ~ music player"
       echo " rib      ~ run it back runs sudo nixos-rebuild switch"
-      echo " gitbs    ~ adds configuration.nix"
-      echo " heave    ~ rib then gitbs"
       echo " tidy     ~ source zsh"
       echo " scrub    ~ collect nix garbage and source zsh"
-      echo " htb.u    ~ opens up openvpn connection to htb"
-      echo " htb.d    ~ closes down open connection to htb"
-      echo " on.x/off ~ any service listed can be used in place of x"
       echo ""
-      echo " services ~ openvpn-htb"
       echo " gp       ~ this page :o"
       echo ""
     '';
@@ -47,16 +40,13 @@ in
 
 #initialization
   # bootloader - util
-#  boot.loader.systemd-boot.enable = true;
+  boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
-  boot.loader.grub.enable = true;
-  boot.loader.grub.device = "/dev/sda";
 
 #config
   nixpkgs.config.allowUnfree = true;
   time.timeZone = "America/New_York";
   services.xserver.xkb.layout = "us";
-  hardware.graphics.enable = true;
 
 
   # user - config
@@ -70,6 +60,7 @@ in
   };
 
   # service groups - config
+  users.extraGroups.data = {};
 
   # commands - config
   programs.zsh = {
@@ -89,8 +80,7 @@ in
       "scrub" = "tidy && sudo nix-collect-garbage";
       "gs" = "'+set number'";
       "nvim" = "nvim '+set number'";
-      "htb.u" = "sudo systemctl start openvpn-htb";
-      "htb.d" = "sudo systemctl stop openvpn-htb";
+      "st" = "systemctl-tui";
     };
     interactiveShellInit = ''
       gnomepage
@@ -99,16 +89,12 @@ in
 
   # file management - arc
   systemd.tmpfiles.rules = [
-    "d /data 0775 x22 data -"
-    "d /data/pictures 0775 x220 data -"
-    "d /data/movies 0775 x220 data -"
-    "d /data/shows 0775 x220 data -"
-    "d /data/music 0775 x220 data -"
-    "d /data/books 0775 x220 data -"
-    "d /data/unsorted 0775 x220 data -"
-    "d /data/files 0775 x220 data -"
-    "d /data/.Private 0775 x220 data -"
-    "d /data/videos 0775 x220 data -"
+    "d /data 0775 data data -"
+    "d /data/books 0775 data data -"
+    "d /data/pictures 0775 data data -"
+    "d /data/unsorted 0775 data data -"
+    "d /data/.Private 0775 root data -"
+    "d /data/HDDs 0755 data data -"
   ];
 
   # packages - arc
@@ -118,14 +104,16 @@ in
     wget # utilities
     tree # utilities
     eza # utilities
-    openvpn # networking
     git # version control
     fastfetch # stats
     ghostty # terminal
-    cmus # tui audio player
     ranger # tui file explorer
     cbonsai # screensaver
     python3 # python
+    htop # stats
+    systemctl-tui # monitoring
+    brave
+    mullvad
 
     #hacking
     nmap
@@ -149,74 +137,24 @@ in
   # firewall - arc
   networking.firewall.allowedTCPPorts = [
     22 # ssh
-    1194 # openvpn
-    9090 # cockpit
-  ];
-  networking.firewall.allowedUDPPorts = [
-    1194 # openvpn
+    443 # tailscale
   ];
   networking.firewall.checkReversePath = "loose";
   networking.networkmanager.enable = true;
   networking.hostName = "x220";
 
-  #htb openvpn
-  services.openvpn.servers.htb = {
-    autoStart = false;
-    config = "/data/.Private/htb.ovpn";
-    updateResolvConf = true;
-  };
-
 # Services
-  services.cockpit.enable = true;
 
   #tailscale - arc
-  services.tailscale.enable = true;
+  services.tailscale = {
+    enable = true;
+  };
 
 #util
 
   # desktop manager - util
   services.displayManager.gdm.enable = true;
   services.desktopManager.gnome.enable = true;
-
-  # rustdesk - util
-  services.xserver.enable = true;
-
-  # power management - util
-  services.logind.settings.Login = {
-    HandleLidSwitch = "ignore";
-    HandleLidSwitchDocked = "ignore";
-    HandleLidSwitchExternalPower = "ignore";
-  };
-
-  systemd.targets = {
-    sleep.enable = false;
-    suspend.enable = false;
-    hibernate.enable = false;
-    hybrid-sleep.enable = false;
-  };
-  systemd.sleep.settings = {
-    Sleep = {
-      AllowSuspend = "no";
-      AllowHibernation = "no";
-      AllowHybridSleep = "no";
-      AllowSuspendThenHibernate = "no";
-    };
-  };
-  programs.dconf.enable = true;
-  programs.dconf.profiles.user.databases = [
-    {
-      settings = {
-        "org/gnome/settings-daemon/plugins/power" = {
-          sleep-inactive-ac-type = "nothing";
-          sleep-inactive-ac-timeout = lib.gvariant.mkUint32 0;
-        };
-      };
-    }
-  ];
-  services.udev.extraRules = ''
-    ACTION=="add", SUBSYSTEM=="pci", DRIVER=="pcieport", ATTR{power/wakeup}="disabled"
-  '';
-
 
 # DO NOT TOUCH BELOW THIS
   system.stateVersion = "26.05";
